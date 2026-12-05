@@ -1,0 +1,18 @@
+# Tray
+pystray>=0.19
+Pillow>=10.0
+
+# Hotkey + paste keystrokes
+pynput>=1.7.6
+
+# Recording
+sounddevice>=0.4.6
+numpy>=1.24
+
+# Speech-to-text (local)
+faster-whisper>=1.0
+
+# Paste: clipboard + focus-target detection (Windows)
+pyperclip>=1.8.2
+pywin32>=306; sys_platform == "win32"
+uiautomation>=2.0.18; sys_platform == "win32"

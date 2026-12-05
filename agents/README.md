@@ -48,12 +48,14 @@ sabi-app/
 │   ├── __main__.py      # entry point: python -m sabi      (Lead)
 │   ├── app.py           # wires the modules together        (Lead)
 │   ├── config.py        # settings + defaults               (Lead)
+│   ├── common.py        # shared types: states, PasteResult, callbacks, errors (Lead)
 │   ├── ui/              # tray + settings                   (UI)
 │   ├── input/           # hotkey + recording                (Input)
 │   ├── transcription/   # Whisper                           (Transcription)
 │   └── paste/           # target detection + pasting        (Paste)
 ├── tests/               # (QA)
 ├── requirements.txt
+├── pyproject.toml       # editable install: pip install -e .  (Lead)
 └── README.md
 ```
 
