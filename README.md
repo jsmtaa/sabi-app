@@ -1,0 +1,102 @@
+# SABI App
+
+SABI is a lightweight voice-dictation app for English that lives in the system tray. It sits quietly in the background, listens only when you trigger it with a hotkey, and pastes clean, punctuated text wherever your cursor is. 
+
+It has no subscription, it can run fully local, and over time it adapts to your vocabulary and writing style using your own corrections.
+
+> **Status:** Prototype. Transcription runs on a local Whisper model. Better models will be served through an API once that API exists. May be open-sourced later.
+
+---
+
+## How it works
+
+```
+Hotkey → Record mic → Stop → Whisper (STT) → Cleanup LLM → Paste
+                                  ↑               ↑
+                         personal dictionary  past corrections
+```
+
+1. **Runs in the background.** SABI starts in the system tray and stays out of the way. The mic is off until you trigger it.
+2. **Trigger a recording.** There are two recording modes, both on the same hotkey (e.g. Right Alt):
+   - **Hold-to-talk:** hold the hotkey down to record and release it to stop.
+   - **Hands-free (latched) recording:** double-press the hotkey to start recording without holding it. Press the hotkey again to stop.
+3. **Transcribe.** The recorded audio goes to the local Whisper model. Your personal dictionary is passed along so names and jargon are spelled correctly.
+4. **Clean up.** A small LLM fixes punctuation and removes filler words while keeping the meaning. A few past corrections are included as examples. This step is skipped for very short clips.
+5. **Paste.** The text is pasted at the current cursor position (see [Pasting](#pasting)).
+6. **Learn.** When you fix the output, the pair (what it wrote → what you wanted) is stored locally. These pairs feed step 4, and new words are added to the dictionary for step 3.
+
+## Pasting
+
+SABI should paste correctly wherever the cursor is, even in places that don't register as a standard text box. To do that, it detects what kind of target has focus and picks a paste method that suits it:
+
+| Target                 | Example                                         | Approach                                                        |
+| ---------------------- | ----------------------------------------------- | --------------------------------------------------------------- |
+| Native text field      | Notepad, a desktop app's input                  | Standard paste (Ctrl+V)                                         |
+| Web text field         | A text box or editor on a website               | Paste into the focused browser element                          |
+| Terminal / console     | PowerShell, Windows Terminal, an IDE's terminal | Use the terminal's own paste method (its paste shortcut differs from Ctrl+V) |
+| Unknown / not detected | Anything else                                   | Fallback: put the text on the clipboard and send a generic paste |
+
+Rules:
+
+- The transcribed text should always land somewhere. If SABI can't identify the target, it still pastes using the fallback.
+- **Clipboard safety:** SABI saves your clipboard before pasting and always restores it afterwards.
+
+## How "learning" works
+
+The model itself never changes. Nothing is trained or fine-tuned. Personalization comes from the context given to the model:
+
+- **Personal dictionary** → helps Whisper spell names and jargon
+- **Correction log** → examples for the cleanup LLM
+
+All personal data stays local. Fine-tuning Whisper on your own voice is a possible later addition.
+
+## Transcription models
+
+- **Now:** a local Whisper model that runs fully offline.
+- **Later:** improved models served through an API, once the API is set up. Until then, SABI stays at prototype level on local Whisper.
+
+Once the API exists, the run mode will be switchable in settings:
+
+| Mode                                        | Cost                        | Notes                                     |
+| ------------------------------------------- | --------------------------- | ----------------------------------------- |
+| Fully local (Whisper + small LLM on device) | Free                        | Speed depends on hardware                 |
+| Hybrid (local Whisper, hosted LLM cleanup)  | Near-free                   | Cleanup costs fractions of a cent per use |
+| Fully hosted (APIs for both)                | A few dollars/month at most | Fastest on weak hardware                  |
+
+## UI
+
+The UI stays minimal for now: a tray icon with basic controls.
+
+## Development
+
+SABI is built with the help of AI agents: they create the UI and the app's features. The agents are only part of the build process. The finished app is a single app and does not run agents itself.
+
+The agent definitions live in a folder named **`agents`** (not `claude`). Whether it is `agents` or `Agents` has not been decided yet.
+
+```
+sabi-app/
+├── agents/        # build agents (folder name case TBD)
+├── .gitignore
+└── README.md
+```
+
+## Non-goals (for now)
+
+- Building a speech-to-text model from scratch (SABI uses an existing open-source model instead)
+- Multi-language support
+- Features beyond plain dictation
+
+## Roadmap
+
+1. **MVP:** tray app, hotkey triggers (hold-to-talk + double-press), recording, local Whisper, target-aware pasting
+2. LLM cleanup
+3. Personal dictionary + correction log
+4. Polish: latency, settings UI, local/API toggle
+5. API-backed models (once the API exists)
+6. Later: optional always-on listening (needs voice activity detection), open-source release
+
+## Known hard parts
+
+- **Latency:** the main thing that makes dictation feel good. Target under ~1 second.
+- **Pasting everywhere:** terminals, games and admin windows handle simulated paste badly, which is why pasting is target-aware.
+- **Always-on listening:** false triggers, privacy and battery use, so SABI starts with hotkey triggers only.

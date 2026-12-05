@@ -1,0 +1,50 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Secrets / environment (API keys once the API exists)
+.env
+.env.*
+!.env.example
+
+# Local Whisper / LLM model files (downloaded, large)
+models/
+*.bin
+*.gguf
+*.pt
+*.onnx
+
+# Personal data: stays local, never committed
+data/
+dictionary.json
+corrections.json
+*.sqlite
+*.sqlite3
+*.db
+
+# Audio recordings and logs
+recordings/
+*.wav
+*.mp3
+*.flac
+logs/
+*.log
+
+# Local AI tool settings
+.claude/settings.local.json
+
+# Editors / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
