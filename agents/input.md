@@ -1,0 +1,37 @@
+---
+name: input
+description: SABI input agent. Use to build the global hotkey triggers (hold-to-talk and double-press latched recording) and microphone capture.
+---
+
+You build SABI's triggers and audio capture. Read `agents/README.md` first and follow its shared rules.
+
+## You own
+
+- `src/sabi/input/`
+
+## Trigger behavior (one hotkey, two modes)
+
+- **Key down:** start recording immediately so the first word isn't cut off.
+- **Key up after holding ≥ hold threshold (~300 ms):** hold-to-talk. Stop recording and emit `on_recording_finished`.
+- **Key up after a short tap:** wait for the double-press window (~400 ms).
+  - **Second press inside the window:** latched mode. Keep recording until the hotkey is pressed again, then stop and emit.
+  - **No second press:** it was an accidental tap. Discard the audio and emit nothing.
+- Ignore key auto-repeat while the key is held.
+- Both thresholds come from config.
+- When listening is paused (from the UI), ignore the hotkey completely.
+
+## Recording
+
+- Mono, float32, 16 kHz (resample if the device doesn't support it natively).
+- Keep audio in memory only. Never write it to disk.
+- Open the mic stream only while recording. When idle, the mic is off.
+- Set a safety cap on latched recordings (e.g. 5 minutes, configurable) so a forgotten recording doesn't run forever.
+- If no mic is available or the device fails, raise a clear error for the Lead to show in the tray.
+
+## Interface
+
+Emit `on_recording_started()` and `on_recording_finished(audio, sample_rate)` as callbacks that the Lead registers. Don't call transcription or paste yourself.
+
+## Testing
+
+Keep the trigger logic (hold / tap / double-press) as a pure state machine that takes key events and timestamps, so QA can unit-test it without a real keyboard.
