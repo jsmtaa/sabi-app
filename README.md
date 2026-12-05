@@ -8,6 +8,34 @@ It has no subscription, it can run fully local, and over time it adapts to your 
 
 ---
 
+## Getting started (Windows)
+
+**You need:**
+
+- Python 3.11 or newer
+- The Microsoft Visual C++ Redistributable (x64). If you don't have it, install it from a terminal:
+  ```
+  winget install Microsoft.VCRedist.2015+.x64
+  ```
+
+**Set up** (once, from the project folder):
+
+```
+python -m venv .venv
+.venv\Scripts\activate
+pip install -e .
+```
+
+**Run:**
+
+```
+python -m sabi
+```
+
+SABI appears in the system tray. The first run downloads the speech model once (about 140 MB); the tray shows "Getting ready..." until it's done. After that, SABI works offline.
+
+**Hotkey:** Right Alt by default. Hold it to talk, or double-press it for hands-free recording. While SABI runs, it reserves that key; choose **Pause listening** in the tray menu to give it back. If your keyboard layout uses Right Alt as AltGr, set a different key in `data/settings.json` (create the file if it doesn't exist), for example `{"hotkey": "right_ctrl"}` or `{"hotkey": "scroll_lock"}`, then restart SABI.
+
 ## How it works
 
 ```
@@ -48,11 +76,11 @@ The model itself never changes. Nothing is trained or fine-tuned. Personalizatio
 - **Personal dictionary** → helps Whisper spell names and jargon
 - **Correction log** → examples for the cleanup LLM
 
-All personal data stays local. Fine-tuning Whisper on your own voice is a possible later addition.
+All personal data stays on your machine. Fine-tuning Whisper on your own voice is a possible later addition.
 
 ## Transcription models
 
-- **Now:** a local Whisper model that runs fully offline.
+- **Now:** a local Whisper model that runs fully offline. It is downloaded once on first run; after that, your audio and text never leave your machine.
 - **Later:** improved models served through an API, once the API is set up. Until then, SABI stays at prototype level on local Whisper.
 
 Once the API exists, the run mode will be switchable in settings:
@@ -75,8 +103,13 @@ The agent definitions live in a folder named **`agents`** (not `claude`). Whethe
 
 ```
 sabi-app/
-├── agents/        # build agents (folder name case TBD)
-├── .gitignore
+├── agents/            # build agents (folder name case TBD)
+├── src/sabi/          # the app: python -m sabi
+├── tests/
+├── data/              # your settings and personal data (created on first use, never committed)
+├── models/            # downloaded speech model (never committed)
+├── pyproject.toml
+├── requirements.txt
 └── README.md
 ```
 

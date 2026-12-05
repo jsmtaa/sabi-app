@@ -34,7 +34,7 @@ Cleanup LLM, personal dictionary and correction log are **not** part of the MVP.
 - Hotkey: `pynput` (or `keyboard` if `pynput` can't tell hold from double-press reliably)
 - Recording: `sounddevice` + `numpy`
 - Speech-to-text: `faster-whisper`, English models (`base.en` default, `small.en` optional)
-- Paste: `pyperclip` + `pynput`; `pywin32` / `uiautomation` for focus detection
+- Paste: Windows APIs via `ctypes`; `uiautomation` for focus detection
 - Dependencies go in `requirements.txt`. Add new ones only when needed, and say why.
 
 The stack is internal. **User-facing text** (README, UI labels, messages) never mentions libraries. SABI is presented as its own standalone brand.

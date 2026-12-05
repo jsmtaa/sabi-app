@@ -11,7 +11,7 @@ You test SABI and review the other agents' work. Read `agents/README.md` first a
 
 ## Automated tests (pytest)
 
-- **Trigger state machine:** hold, short tap (discarded), double-press latched, auto-repeat ignored, paused state ignored, latched recording safety cap.
+- **Trigger state machine:** hold, short tap (discarded), double-press latched, auto-repeat ignored, paused state ignored, safety cap on any recording (hold or latched).
 - **Paste target classification:** feed in process name, window class and focused element type, and check the detected target.
 - **Clipboard safety:** the original clipboard is restored after a successful paste and after a failed one.
 - **Transcription:** empty or silent audio returns `""`, and a short sample clip returns non-empty text. Mark this test slow, since it needs the model.

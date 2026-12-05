@@ -133,6 +133,9 @@ class Transcriber:
         """Fetch the model files into ``model_dir``, reporting byte progress."""
         log.info("Downloading speech model %s to %s", self.model_name, model_dir)
         report(0.0)
+        # The download library warns about anonymous (no-account) downloads and
+        # rate limits; that's expected here and only noise in SABI's log.
+        logging.getLogger("huggingface_hub").setLevel(logging.ERROR)
         try:
             from huggingface_hub import snapshot_download
 

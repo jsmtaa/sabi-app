@@ -45,7 +45,7 @@ class HotkeyRecorder:
       - hold >= hold threshold, up   -> ``on_recording_finished(audio, 16000)``
       - short tap, no 2nd press      -> ``on_recording_discarded()``
       - tap + 2nd press in window    -> latched; next press -> ``on_recording_finished``
-      - latched hits the safety cap  -> ``on_recording_finished`` with what was captured
+      - any recording hits the cap   -> ``on_recording_finished`` with what was captured
       - mic fails mid-recording      -> ``on_error(MicrophoneError(...))``; no finished event
       - mic fails to open on key down -> ``on_error(MicrophoneError(...))`` only (no started)
       - paused or stopped mid-recording -> ``on_recording_discarded()``
@@ -92,9 +92,9 @@ class HotkeyRecorder:
             machine = TriggerMachine(
                 hold_threshold_s=s.hold_threshold_ms / 1000,
                 double_press_window_s=s.double_press_window_ms / 1000,
-                max_recording_s=s.max_latched_recording_s,
+                max_recording_s=s.max_recording_s,
             )
-            mic = Mic(device=s.mic_device, max_seconds=s.max_latched_recording_s)
+            mic = Mic(device=s.mic_device, max_seconds=s.max_recording_s)
             worker = threading.Thread(
                 target=self._run, args=(q, machine, mic), name="sabi-input", daemon=True
             )

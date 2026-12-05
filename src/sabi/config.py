@@ -40,8 +40,8 @@ class Settings:
     # After a tap, a second press within this window = latched (hands-free) mode.
     double_press_window_ms: int = 400
 
-    # Safety cap for latched recordings, in seconds (5 min).
-    max_latched_recording_s: int = 300
+    # Safety cap for every recording (hold or latched), in seconds (5 min).
+    max_recording_s: int = 300
 
     # Speech model name: "base.en" (default) or "small.en".
     model: str = "base.en"
@@ -52,6 +52,11 @@ class Settings:
     # Microphone: None = system default; an int device index or a device name string.
     mic_device: int | str | None = None
 
+
+# Old setting names still accepted from an existing settings.json: old -> new.
+_RENAMED: dict[str, str] = {
+    "max_latched_recording_s": "max_recording_s",
+}
 
 _CHOICES: dict[str, set[str]] = {
     "device": {"auto", "cpu", "cuda"},
@@ -87,6 +92,12 @@ def load_settings(path: Path = SETTINGS_PATH) -> Settings:
     if not isinstance(raw, dict):
         log.warning("Settings file %s is not a JSON object; using defaults.", path)
         return defaults
+
+    raw = dict(raw)
+    for old, new in _RENAMED.items():
+        if old in raw:
+            old_value = raw.pop(old)
+            raw.setdefault(new, old_value)  # the new name wins if both are present
 
     known = {f.name for f in fields(Settings)}
     values: dict[str, object] = {}

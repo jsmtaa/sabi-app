@@ -1,8 +1,9 @@
 # Tray
-pystray>=0.19
+# (tray code relies on internals checked against 0.19.x)
+pystray>=0.19,<0.20
 Pillow>=10.0
 
-# Hotkey + paste keystrokes
+# Hotkey
 pynput>=1.7.6
 
 # Recording
@@ -11,8 +12,9 @@ numpy>=1.24
 
 # Speech-to-text (local)
 faster-whisper>=1.0
+# model download (imported directly)
+huggingface_hub>=0.23
 
 # Paste: clipboard + focus-target detection (Windows)
-pyperclip>=1.8.2
 pywin32>=306; sys_platform == "win32"
 uiautomation>=2.0.18; sys_platform == "win32"

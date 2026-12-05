@@ -25,7 +25,7 @@ You build SABI's triggers and audio capture. Read `agents/README.md` first and f
 - Mono, float32, 16 kHz (resample if the device doesn't support it natively).
 - Keep audio in memory only. Never write it to disk.
 - Open the mic stream only while recording. When idle, the mic is off.
-- Set a safety cap on latched recordings (e.g. 5 minutes, configurable) so a forgotten recording doesn't run forever.
+- Set a safety cap on every recording, hold or latched (5 minutes by default, `max_recording_s` in config), so a forgotten or stuck recording doesn't run forever.
 - If no mic is available or the device fails, raise a clear error for the Lead to show in the tray.
 
 ## Interface
