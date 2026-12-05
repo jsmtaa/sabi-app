@@ -45,7 +45,7 @@ ERROR_DISPLAY_S = 4.0  # how long the tray shows an error before returning to id
 WORKER_JOIN_S = 5.0  # how long Quit waits for a job in progress before giving up
 GENERIC_ERROR = "Something went wrong. Please try again."
 PASTE_ERROR = "Couldn't paste the text. Please try again."
-HOTKEY_OFF_HINT = "Dictation is off. Check the hotkey in settings and restart SABI."
+HOTKEY_OFF_HINT = "Dictation is off until SABI restarts."  # fits the 80-char menu line
 
 _STOP = object()
 
@@ -252,6 +252,11 @@ class App:
                     record_s,
                     (t1 - t0) * 1000,
                 )
+                return
+            with self._lock:
+                stopping = self._stopping
+            if stopping:
+                log.info("Quit during transcription; nothing pasted")
                 return
             result = self._paste_text(text)
             t2 = time.perf_counter()

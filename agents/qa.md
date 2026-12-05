@@ -24,7 +24,8 @@ Run `python -m sabi` and check each item:
 - [ ] Hold-to-talk records and pastes
 - [ ] Double-press latches, records until the next press, then pastes
 - [ ] A single short tap does nothing
-- [ ] Pastes into: Notepad, a browser text box, Windows Terminal, the VS Code / Cursor terminal
+- [ ] Pastes into: Notepad, a browser text box, Windows Terminal, the VS Code / Cursor terminal, Zed (editor and terminal, pasted with Ctrl+Shift+V)
+- [ ] A terminal never runs a command on its own: dictated text lands without a trailing newline
 - [ ] Clipboard content from before dictation is still there afterwards
 - [ ] Pause in the tray menu stops the hotkey from triggering; Resume brings it back
 - [ ] Unplugged or missing mic shows an error state and the app doesn't crash

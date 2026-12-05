@@ -220,9 +220,6 @@ class Transcriber:
         empty audio, never placeholder tokens. Raises ``TranscriptionError``
         (or ``ModelError`` if a lazy load fails). Logs timing at debug level.
         """
-        if self._model is None:
-            self.load()
-
         try:
             samples = _prepare_audio(audio, sample_rate)
         except Exception as exc:
@@ -231,6 +228,9 @@ class Transcriber:
         if samples.size < _MIN_SAMPLES:
             log.debug("Skipped transcription of %.2fs clip (too short)", duration)
             return ""
+
+        if self._model is None:
+            self.load()
 
         start = time.perf_counter()
         try:
