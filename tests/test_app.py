@@ -346,3 +346,15 @@ def test_dictated_text_never_logged(rig, caplog):
     for rec in caplog.records:
         assert "PURPLE-ELEPHANT" not in rec.getMessage()
         assert "PURPLE-ELEPHANT" not in (rec.exc_text or "")
+
+
+def test_start_applies_per_app_paste_shortcuts(monkeypatch):
+    applied = []
+    monkeypatch.setattr(sabi.paste, "set_app_shortcuts", applied.append)
+    r = Rig()
+    r.app.settings.paste_shortcuts = {"code.exe": "ctrl+shift+v"}
+    try:
+        r.start()
+        assert applied == [{"code.exe": "ctrl+shift+v"}]
+    finally:
+        r.app.shutdown()

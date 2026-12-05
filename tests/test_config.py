@@ -122,3 +122,41 @@ def test_saved_file_is_plain_json_of_all_settings(tmp_path):
     path = tmp_path / "settings.json"
     save_settings(Settings(), path)
     assert json.loads(path.read_text(encoding="utf-8")) == asdict(Settings())
+
+
+# --- per-app paste shortcuts -------------------------------------------------
+
+def test_paste_shortcuts_default_empty():
+    from sabi.config import Settings
+
+    assert Settings().paste_shortcuts == {}
+
+
+def test_paste_shortcuts_load_normalized_and_invalid_dropped(tmp_path):
+    import json
+
+    from sabi.config import load_settings
+
+    p = tmp_path / "settings.json"
+    p.write_text(json.dumps({"paste_shortcuts": {
+        "Code": "Ctrl+Shift+V", "zed.exe": "shift + insert", "bad.exe": "alt+v", "": "ctrl+v", "n.exe": 3,
+    }}), encoding="utf-8")
+    assert load_settings(p).paste_shortcuts == {"code.exe": "ctrl+shift+v", "zed.exe": "shift+insert"}
+
+
+def test_paste_shortcuts_not_a_dict_falls_back(tmp_path):
+    import json
+
+    from sabi.config import load_settings
+
+    p = tmp_path / "settings.json"
+    p.write_text(json.dumps({"paste_shortcuts": ["code.exe"]}), encoding="utf-8")
+    assert load_settings(p).paste_shortcuts == {}
+
+
+def test_paste_shortcuts_round_trip(tmp_path):
+    from sabi.config import Settings, load_settings, save_settings
+
+    p = tmp_path / "settings.json"
+    save_settings(Settings(paste_shortcuts={"code.exe": "ctrl+shift+v"}), p)
+    assert load_settings(p).paste_shortcuts == {"code.exe": "ctrl+shift+v"}

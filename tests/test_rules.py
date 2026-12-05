@@ -90,3 +90,28 @@ def test_is_editable():
     assert is_editable(E("Pane", "RICHEDIT50W"))
     assert not is_editable(E("Pane", "EditorPane"))  # anchored: not just any class containing "Edit"
     assert not is_editable(None)
+
+
+# --- per-app paste shortcuts (user overrides) -------------------------------
+
+def test_app_shortcut_overrides_method_but_keeps_target():
+    from sabi.common import PasteMethod, PasteTarget
+    from sabi.paste.rules import ElementInfo, classify
+
+    vim = {"code.exe": PasteMethod.CTRL_SHIFT_V}
+    editor = ElementInfo(control_type="Edit", class_name="native-edit-context")
+    assert classify("Code.exe", "Chrome_WidgetWin_1", editor, vim) == (PasteTarget.NATIVE, PasteMethod.CTRL_SHIFT_V)
+    # other apps are untouched
+    assert classify("notepad.exe", "Notepad", ElementInfo(control_type="Edit"), vim) == (
+        PasteTarget.NATIVE, PasteMethod.CTRL_V)
+    # an override can also replace a built-in rule (Zed)
+    assert classify("zed.exe", "Zed::Window", None, {"zed.exe": PasteMethod.CTRL_V})[1] is PasteMethod.CTRL_V
+
+
+def test_set_app_shortcuts_normalizes_and_skips_invalid(monkeypatch):
+    from sabi.common import PasteMethod
+    from sabi.paste import detect
+
+    monkeypatch.setattr(detect, "_app_shortcuts", {})
+    detect.set_app_shortcuts({"Zed": "ctrl+v", " CODE.EXE ": "ctrl+shift+v", "x.exe": "alt+v", "y": "none"})
+    assert detect._app_shortcuts == {"zed.exe": PasteMethod.CTRL_V, "code.exe": PasteMethod.CTRL_SHIFT_V}

@@ -15,6 +15,7 @@ match when the element is unknown (``None``), e.g. when UI Automation timed out.
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from sabi.common import PasteMethod, PasteTarget
@@ -153,13 +154,20 @@ def find_rule(process: str, window_class: str, element: ElementInfo | None) -> R
 
 
 def classify(
-    process: str, window_class: str, element: ElementInfo | None
+    process: str,
+    window_class: str,
+    element: ElementInfo | None,
+    app_shortcuts: Mapping[str, PasteMethod] | None = None,
 ) -> tuple[PasteTarget, PasteMethod]:
     """Classify the focused target. Pure; never raises for string/None inputs.
 
     ``process`` is the exe name (any case, e.g. "Code.exe"), ``window_class`` the
     foreground window's class, ``element`` the focused UIA element or None if unknown.
+    ``app_shortcuts`` (lowercase exe name -> method) are the user's per-app
+    overrides: they replace the keystroke but keep the detected target type.
     Returns the target type and the paste keystroke to use. Unmatched -> UNKNOWN + Ctrl+V.
     """
     rule = find_rule(process, window_class, element)
-    return (rule.target, rule.method) if rule else DEFAULT
+    target, method = (rule.target, rule.method) if rule else DEFAULT
+    override = (app_shortcuts or {}).get((process or "").lower())
+    return target, override or method

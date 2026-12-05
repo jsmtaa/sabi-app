@@ -4,7 +4,7 @@ SABI is a lightweight voice-dictation app for English that lives in the system t
 
 It has no subscription, it can run fully local, and over time it adapts to your vocabulary and writing style using your own corrections.
 
-> **Status:** Prototype. Transcription runs on a local Whisper model. Better models will be served through an API once that API exists. May be open-sourced later.
+> **Status:** Prototype. Speech recognition runs fully on your device. Better models will be served through an API once that API exists. May be open-sourced later.
 
 ---
 
@@ -39,7 +39,7 @@ SABI appears in the system tray. The first run downloads the speech model once (
 ## How it works
 
 ```
-Hotkey → Record mic → Stop → Whisper (STT) → Cleanup LLM → Paste
+Hotkey → Record mic → Stop → Speech-to-text → Cleanup LLM → Paste
                                   ↑               ↑
                          personal dictionary  past corrections
 ```
@@ -48,7 +48,7 @@ Hotkey → Record mic → Stop → Whisper (STT) → Cleanup LLM → Paste
 2. **Trigger a recording.** There are two recording modes, both on the same hotkey (e.g. Right Alt):
    - **Hold-to-talk:** hold the hotkey down to record and release it to stop.
    - **Hands-free (latched) recording:** double-press the hotkey to start recording without holding it. Press the hotkey again to stop.
-3. **Transcribe.** The recorded audio goes to the local Whisper model. Your personal dictionary is passed along so names and jargon are spelled correctly.
+3. **Transcribe.** SABI's on-device speech engine turns the audio into text. Your personal dictionary is passed along so names and jargon are spelled correctly.
 4. **Clean up.** A small LLM fixes punctuation and removes filler words while keeping the meaning. A few past corrections are included as examples. This step is skipped for very short clips.
 5. **Paste.** The text is pasted at the current cursor position (see [Pasting](#pasting)).
 6. **Learn.** When you fix the output, the pair (what it wrote → what you wanted) is stored locally. These pairs feed step 4, and new words are added to the dictionary for step 3.
@@ -69,26 +69,41 @@ Rules:
 - The transcribed text should always land somewhere. If SABI can't identify the target, it still pastes using the fallback.
 - **Clipboard safety:** SABI saves your clipboard before pasting and always restores it afterwards.
 
+**Custom paste shortcut per app.** Some setups don't paste with Ctrl+V, for example an editor in Vim mode, where Ctrl+V starts a visual block. You can tell SABI which shortcut to use for any app in `data/settings.json`:
+
+```json
+{
+  "paste_shortcuts": {
+    "code.exe": "ctrl+shift+v",
+    "zed.exe": "ctrl+shift+v"
+  }
+}
+```
+
+Use the app's program name (with or without `.exe`) and one of `ctrl+v`, `ctrl+shift+v` or `shift+insert`. Your choice replaces SABI's built-in one for that app. Restart SABI after editing the file.
+
 ## How "learning" works
 
 The model itself never changes. Nothing is trained or fine-tuned. Personalization comes from the context given to the model:
 
-- **Personal dictionary** → helps Whisper spell names and jargon
+- **Personal dictionary** → helps the speech engine spell names and jargon
 - **Correction log** → examples for the cleanup LLM
 
-All personal data stays on your machine. Fine-tuning Whisper on your own voice is a possible later addition.
+All personal data stays on your machine. Tuning the speech model to your own voice is a possible later addition.
 
 ## Transcription models
 
-- **Now:** a local Whisper model that runs fully offline. It is downloaded once on first run; after that, your audio and text never leave your machine.
-- **Later:** improved models served through an API, once the API is set up. Until then, SABI stays at prototype level on local Whisper.
+SABI's speech engine is built on OpenAI's open-source Whisper model, running on your device. The model does the raw speech-to-text; SABI handles everything around it: the hotkey triggers, recording, silence and noise filtering, cleaning the output, pasting into the right place for each app, keeping your clipboard safe, and (next) cleanup and personalization.
+
+- **Now:** a local model that runs fully offline. It is downloaded once on first run; after that, your audio and text never leave your machine.
+- **Later:** improved models served through an API, once the API is set up. Until then, SABI stays at prototype level on the local model.
 
 Once the API exists, the run mode will be switchable in settings:
 
 | Mode                                        | Cost                        | Notes                                     |
 | ------------------------------------------- | --------------------------- | ----------------------------------------- |
-| Fully local (Whisper + small LLM on device) | Free                        | Speed depends on hardware                 |
-| Hybrid (local Whisper, hosted LLM cleanup)  | Near-free                   | Cleanup costs fractions of a cent per use |
+| Fully local (speech + small LLM on device)  | Free                        | Speed depends on hardware                 |
+| Hybrid (local speech, hosted LLM cleanup)   | Near-free                   | Cleanup costs fractions of a cent per use |
 | Fully hosted (APIs for both)                | A few dollars/month at most | Fastest on weak hardware                  |
 
 ## UI
@@ -121,7 +136,7 @@ sabi-app/
 
 ## Roadmap
 
-1. **MVP:** tray app, hotkey triggers (hold-to-talk + double-press), recording, local Whisper, target-aware pasting
+1. ~~**MVP:** tray app, hotkey triggers (hold-to-talk + double-press), recording, local speech-to-text, target-aware pasting~~ ✅ done
 2. LLM cleanup
 3. Personal dictionary + correction log
 4. Polish: latency, settings UI, local/API toggle

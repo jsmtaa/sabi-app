@@ -37,7 +37,7 @@ Cleanup LLM, personal dictionary and correction log are **not** part of the MVP.
 - Paste: Windows APIs via `ctypes`; `uiautomation` for focus detection
 - Dependencies go in `requirements.txt`. Add new ones only when needed, and say why.
 
-The stack is internal. **User-facing text** (README, UI labels, messages) never mentions libraries. SABI is presented as its own standalone brand.
+The stack is internal. **User-facing text** (README, UI labels, messages) never mentions libraries. SABI is presented as its own standalone brand. One exception: the README credits Whisper once, in "Transcription models", as the base speech model. Elsewhere say "speech engine" or "speech model", and describe what SABI adds on top of it.
 
 ### Project layout
 

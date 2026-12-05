@@ -107,6 +107,10 @@ class App:
             self._loading = True
         self._refresh_tray()
         self._jobs.put(self._load_model)
+        try:
+            sabi.paste.set_app_shortcuts(self.settings.paste_shortcuts)
+        except Exception:
+            log.exception("Could not apply per-app paste shortcuts")
         threading.Thread(target=self._warm_up_paste, name="sabi-paste-warmup", daemon=True).start()
         try:
             self.recorder.start()

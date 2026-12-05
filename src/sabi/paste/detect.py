@@ -18,6 +18,7 @@ import sys
 import threading
 import time
 from ctypes import wintypes
+from collections.abc import Mapping
 from typing import Any, Callable
 
 from sabi.common import PasteMethod, PasteTarget
@@ -237,6 +238,26 @@ def focused_element(timeout: float) -> ElementInfo | None:
 # --------------------------------------------------------------------------
 
 
+_app_shortcuts: dict[str, PasteMethod] = {}
+
+
+def set_app_shortcuts(shortcuts: Mapping[str, str]) -> None:
+    """Set the user's per-app paste shortcuts: exe name -> PasteMethod value
+    ("ctrl+v", "ctrl+shift+v", "shift+insert"). Invalid entries are skipped."""
+    global _app_shortcuts
+    out: dict[str, PasteMethod] = {}
+    for app, value in shortcuts.items():
+        try:
+            method = PasteMethod(value)
+        except ValueError:
+            log.warning("Ignoring paste shortcut %r for %s", value, app)
+            continue
+        if method is not PasteMethod.NONE:
+            name = app.strip().lower()
+            out[name if name.endswith(".exe") else name + ".exe"] = method
+    _app_shortcuts = out  # swapped in one step; readers never see a half-built dict
+
+
 def detect(budget_s: float = DETECT_BUDGET_S) -> tuple[PasteTarget, PasteMethod]:
     """Classify what has focus now. Never raises; UNKNOWN + Ctrl+V on any failure."""
     if not _IS_WINDOWS:
@@ -245,7 +266,7 @@ def detect(budget_s: float = DETECT_BUDGET_S) -> tuple[PasteTarget, PasteMethod]
     try:
         _hwnd, process, window_class = foreground_info()
         element = focused_element(budget_s - (time.perf_counter() - start))
-        target, method = classify(process, window_class, element)
+        target, method = classify(process, window_class, element, _app_shortcuts)
         if log.isEnabledFor(logging.DEBUG):
             rule = find_rule(process, window_class, element)
             log.debug(

@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 import logging
 import os
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
 log = logging.getLogger(__name__)
@@ -52,11 +52,18 @@ class Settings:
     # Microphone: None = system default; an int device index or a device name string.
     mic_device: int | str | None = None
 
+    # Per-app paste shortcut, overriding SABI's built-in choice for that app.
+    # Keys are app names ("zed" or "zed.exe", any case); values are one of
+    # PASTE_SHORTCUTS. Example: {"code.exe": "ctrl+shift+v"} for Vim users.
+    paste_shortcuts: dict[str, str] = field(default_factory=dict)
+
 
 # Old setting names still accepted from an existing settings.json: old -> new.
 _RENAMED: dict[str, str] = {
     "max_latched_recording_s": "max_recording_s",
 }
+
+PASTE_SHORTCUTS = ("ctrl+v", "ctrl+shift+v", "shift+insert")
 
 _CHOICES: dict[str, set[str]] = {
     "device": {"auto", "cpu", "cuda"},
@@ -65,6 +72,8 @@ _CHOICES: dict[str, set[str]] = {
 
 def _is_valid(name: str, value: object, default: object) -> bool:
     """Loose type check of one loaded value against its default."""
+    if name == "paste_shortcuts":
+        return isinstance(value, dict)
     if name == "mic_device":
         return value is None or (isinstance(value, (int, str)) and not isinstance(value, bool))
     if name in _CHOICES:
@@ -104,7 +113,7 @@ def load_settings(path: Path = SETTINGS_PATH) -> Settings:
     for name in known & raw.keys():
         value = raw[name]
         if _is_valid(name, value, getattr(defaults, name)):
-            values[name] = value
+            values[name] = _clean_paste_shortcuts(value) if name == "paste_shortcuts" else value
         else:
             log.warning("Ignoring invalid setting %s=%r; using default.", name, value)
 
@@ -113,6 +122,26 @@ def load_settings(path: Path = SETTINGS_PATH) -> Settings:
         log.debug("Ignoring unknown settings: %s", ", ".join(sorted(unknown)))
 
     return Settings(**values)
+
+
+def normalize_app_name(name: str) -> str:
+    """'Zed' / 'zed.exe' / ' ZED.EXE ' -> 'zed.exe' (how apps are matched)."""
+    name = name.strip().lower()
+    return name if name.endswith(".exe") else name + ".exe"
+
+
+def _clean_paste_shortcuts(raw: dict) -> dict[str, str]:
+    """Keep valid entries only (normalized), warning about the rest."""
+    out: dict[str, str] = {}
+    for app, shortcut in raw.items():
+        key = shortcut.strip().lower().replace(" ", "") if isinstance(shortcut, str) else shortcut
+        if isinstance(app, str) and app.strip() and key in PASTE_SHORTCUTS:
+            out[normalize_app_name(app)] = key
+        else:
+            log.warning(
+                "Ignoring paste shortcut %r=%r; use one of %s.", app, shortcut, ", ".join(PASTE_SHORTCUTS)
+            )
+    return out
 
 
 def save_settings(settings: Settings, path: Path = SETTINGS_PATH) -> None:
