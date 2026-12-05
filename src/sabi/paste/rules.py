@@ -103,6 +103,11 @@ RULES: tuple[Rule, ...] = (
     Rule("Other GPU / Electron terminals", T.TERMINAL, M.CTRL_SHIFT_V,
          processes=_s("alacritty.exe", "wezterm-gui.exe", "hyper.exe", "tabby.exe", "warp.exe",
                       "rio.exe", "ghostty.exe", "fluentterminal.app.exe")),
+    # --- Apps where Ctrl+V doesn't paste ---
+    # Zed exposes no focused element, so its editor and terminal look the same.
+    # Ctrl+Shift+V pastes in both its terminal and its Vim mode (where Ctrl+V is
+    # visual block).
+    Rule("Zed (editor + terminal)", T.NATIVE, M.CTRL_SHIFT_V, processes=_s("zed.exe")),
     # --- Web fields ---
     Rule("Browser with a focused text field", T.WEB, M.CTRL_V, processes=BROWSERS, editable=True),
     # --- Native fields (includes Electron apps' editors, Office, Notepad, ...) ---
