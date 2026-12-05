@@ -1,27 +1,44 @@
-"""Stub: interface for hotkey triggers + mic recording. Input replaces the bodies.
+"""HotkeyRecorder: wires the hotkey hook, the trigger state machine and the mic.
 
-Suggestion (not part of the contract): keep the hold / tap / double-press logic
-as a pure state machine in its own file (e.g. ``triggers.py``) that takes
-``(event, timestamp)`` so QA can unit-test it without a keyboard.
+Threads:
+  - hook thread (pynput): timestamps hotkey events and queues them. Never blocks.
+  - worker thread ("sabi-input"): runs the state machine, opens/closes the mic,
+    applies timeouts (tap window, safety cap, mic watchdog) and calls the App's
+    callbacks. All callbacks come from this one thread, in order.
 """
 
 from __future__ import annotations
 
+import logging
+import queue
+import threading
+import time
+
 from sabi.common import (
+    SAMPLE_RATE,
     ErrorCallback,
+    MicrophoneError,
     RecordingDiscardedCallback,
     RecordingFinishedCallback,
     RecordingStartedCallback,
 )
 from sabi.config import Settings
+from sabi.input.hotkey import HotkeyHook, hotkey_vks
+from sabi.input.mic import Mic
+from sabi.input.triggers import Action, TriggerMachine
+
+log = logging.getLogger(__name__)
+
+_WATCHDOG_S = 0.5  # how often to check the mic while recording
+_STOP = object()
 
 
 class HotkeyRecorder:
     """Listens for the global hotkey and records the mic.
 
     Callbacks are registered once, in the constructor, by the App. They are
-    called from Input's own threads (keyboard hook / audio thread), so they
-    must return quickly; the App hands real work off to its worker thread.
+    called from Input's own worker thread, so they must return quickly; the
+    App hands real work off to its worker thread.
 
     Event sequence per recording:
       - key down (not paused)        -> ``on_recording_started()`` immediately
@@ -31,6 +48,7 @@ class HotkeyRecorder:
       - latched hits the safety cap  -> ``on_recording_finished`` with what was captured
       - mic fails mid-recording      -> ``on_error(MicrophoneError(...))``; no finished event
       - mic fails to open on key down -> ``on_error(MicrophoneError(...))`` only (no started)
+      - paused or stopped mid-recording -> ``on_recording_discarded()``
 
     ``audio`` is a 1-D ``numpy.float32`` array, mono, 16 kHz, kept in memory only.
     Exactly one of finished / discarded / error follows every started.
@@ -45,12 +63,19 @@ class HotkeyRecorder:
         on_recording_discarded: RecordingDiscardedCallback,
         on_error: ErrorCallback,
     ) -> None:
-        """Store settings and callbacks. Does not touch the keyboard or mic yet.
+        """Store settings and callbacks. Does not touch the keyboard or mic yet."""
+        self._settings = settings
+        self._on_started = on_recording_started
+        self._on_finished = on_recording_finished
+        self._on_discarded = on_recording_discarded
+        self._on_error = on_error
+        self._paused = False
+        self._lock = threading.Lock()
+        self._hook: HotkeyHook | None = None
+        self._worker: threading.Thread | None = None
+        self._queue: queue.Queue = queue.Queue()
 
-        Uses ``settings.hotkey``, ``hold_threshold_ms``, ``double_press_window_ms``,
-        ``max_latched_recording_s`` and ``mic_device``.
-        """
-        raise NotImplementedError
+    # -- public API --------------------------------------------------------
 
     def start(self) -> None:
         """Install the global keyboard hook. Non-blocking (runs on its own thread).
@@ -58,20 +83,144 @@ class HotkeyRecorder:
         Raises ``HotkeyError`` if the hotkey name is unknown or the hook fails.
         Does not open the mic (the mic opens only while recording).
         """
-        raise NotImplementedError
+        with self._lock:
+            if self._hook is not None:
+                return
+            s = self._settings
+            hotkey_vks(s.hotkey)  # validate before starting any thread
+            self._queue = q = queue.Queue()
+            machine = TriggerMachine(
+                hold_threshold_s=s.hold_threshold_ms / 1000,
+                double_press_window_s=s.double_press_window_ms / 1000,
+                max_recording_s=s.max_latched_recording_s,
+            )
+            mic = Mic(device=s.mic_device, max_seconds=s.max_latched_recording_s)
+            worker = threading.Thread(
+                target=self._run, args=(q, machine, mic), name="sabi-input", daemon=True
+            )
+            hook = HotkeyHook(
+                s.hotkey,
+                on_event=lambda down, t: self._on_key(q, down, t),
+                should_swallow=lambda: not self._paused,
+            )
+            worker.start()
+            try:
+                hook.start()
+            except Exception:
+                q.put(_STOP)
+                worker.join(timeout=2)
+                raise
+            self._hook, self._worker = hook, worker
+            log.info("Hotkey ready: %s", s.hotkey)
 
     def stop(self) -> None:
-        """Remove the hook and close the mic if open (discarding any audio). Idempotent."""
-        raise NotImplementedError
+        """Remove the hook and close the mic if open (discarding any audio). Idempotent.
+
+        A recording in progress is ended with ``on_recording_discarded``.
+        """
+        with self._lock:
+            hook, self._hook = self._hook, None
+            worker, self._worker = self._worker, None
+        if hook is not None:
+            hook.stop()
+        if worker is not None:
+            self._queue.put(_STOP)
+            if worker is not threading.current_thread():
+                worker.join(timeout=2)
 
     def set_paused(self, paused: bool) -> None:
         """While paused the hotkey is ignored completely. Thread-safe.
 
         Pausing during a recording cancels it and fires ``on_recording_discarded``.
         """
-        raise NotImplementedError
+        paused = bool(paused)
+        with self._lock:
+            if paused == self._paused:
+                return
+            self._paused = paused
+            self._queue.put(("pause", paused))
 
     @property
     def paused(self) -> bool:
         """Whether the hotkey is currently ignored."""
-        raise NotImplementedError
+        return self._paused
+
+    # -- hook thread -------------------------------------------------------
+
+    def _on_key(self, q: queue.Queue, is_down: bool, t: float) -> None:
+        if not self._paused:
+            q.put(("key", is_down, t))
+
+    # -- worker thread -----------------------------------------------------
+
+    def _run(self, q: queue.Queue, machine: TriggerMachine, mic: Mic) -> None:
+        while True:
+            timeout = None
+            deadline = machine.deadline()
+            if deadline is not None:
+                timeout = max(0.0, deadline - time.monotonic())
+            if mic.is_open:
+                timeout = _WATCHDOG_S if timeout is None else min(timeout, _WATCHDOG_S)
+            try:
+                item = q.get(timeout=timeout)
+            except queue.Empty:
+                item = None
+
+            if item is _STOP:
+                if machine.cancel():
+                    self._end(mic, Action.DISCARD)
+                return
+            try:
+                if item is None:
+                    actions = machine.tick(time.monotonic())
+                elif item[0] == "key":
+                    _, is_down, t = item
+                    actions = machine.key_down(t) if is_down else machine.key_up(t)
+                else:  # ("pause", paused)
+                    actions = []
+                    if item[1]:
+                        if machine.cancel():
+                            self._end(mic, Action.DISCARD)
+                        machine.reset()  # key events are dropped while paused
+                for action in actions:
+                    if action is Action.START:
+                        self._begin(machine, mic)
+                    else:
+                        self._end(mic, action)
+                if machine.recording and mic.failed():
+                    machine.cancel()
+                    mic.close()
+                    self._call(
+                        self._on_error, MicrophoneError("The microphone stopped working")
+                    )
+            except Exception as exc:  # keep the worker alive no matter what
+                log.exception("Input worker error")
+                if machine.cancel() or mic.is_open:
+                    mic.close()
+                    self._call(self._on_error, exc)
+
+    def _begin(self, machine: TriggerMachine, mic: Mic) -> None:
+        try:
+            mic.open()
+        except MicrophoneError as exc:
+            log.warning("Mic failed to open: %r", exc.__cause__ or exc)
+            machine.cancel()
+            self._call(self._on_error, exc)
+            return
+        self._call(self._on_started)
+
+    def _end(self, mic: Mic, action: Action) -> None:
+        audio = mic.close()
+        if action is Action.FINISH:
+            log.debug("Recording finished: %.2f s", audio.size / SAMPLE_RATE)
+            self._call(self._on_finished, audio, SAMPLE_RATE)
+        else:
+            log.debug("Recording discarded")
+            self._call(self._on_discarded)
+
+    @staticmethod
+    def _call(fn, *args) -> None:
+        try:
+            fn(*args)
+        except Exception:
+            log.exception("Callback %s failed", getattr(fn, "__name__", fn))
