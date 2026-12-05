@@ -13,6 +13,7 @@ Tray state is derived in one place (``_refresh_tray``) from a few flags, so
 callbacks arriving from different threads can never leave it stale:
 
     error shown          -> ERROR (until its timer runs out or a new recording starts)
+    hotkey failed        -> ERROR (stays: dictation is off until SABI restarts)
     recording            -> RECORDING
     clips being handled  -> TRANSCRIBING
     model still loading  -> TRANSCRIBING "Getting ready... N%"
@@ -44,6 +45,7 @@ ERROR_DISPLAY_S = 4.0  # how long the tray shows an error before returning to id
 WORKER_JOIN_S = 5.0  # how long Quit waits for a job in progress before giving up
 GENERIC_ERROR = "Something went wrong. Please try again."
 PASTE_ERROR = "Couldn't paste the text. Please try again."
+HOTKEY_OFF_HINT = "Dictation is off. Check the hotkey in settings and restart SABI."
 
 _STOP = object()
 
@@ -82,6 +84,7 @@ class App:
         self._error: str | None = None
         self._error_token = 0  # bumps on every new error, so old timers do nothing
         self._error_timer: threading.Timer | None = None
+        self._hotkey_error: str | None = None  # stays on screen: no hotkey, no dictation
         self._stopping = False
 
         self._jobs: queue.Queue = queue.Queue()
@@ -109,10 +112,10 @@ class App:
             self.recorder.start()
         except SabiError as exc:
             log.error("Hotkey could not start: %r", exc.__cause__ or exc)
-            self._show_error(str(exc))
+            self._set_hotkey_error(str(exc))
         except Exception:
             log.exception("Hotkey could not start")
-            self._show_error(GENERIC_ERROR)
+            self._set_hotkey_error(GENERIC_ERROR)
 
     def shutdown(self) -> None:
         """Stop the hotkey, drop queued clips and stop the worker. Idempotent."""
@@ -306,6 +309,12 @@ class App:
         self._refresh_tray()
         timer.start()
 
+    def _set_hotkey_error(self, message: str) -> None:
+        """Show a hotkey failure as ERROR until SABI restarts (it can't recover by itself)."""
+        with self._lock:
+            self._hotkey_error = f"{(message or GENERIC_ERROR).rstrip('.')}. {HOTKEY_OFF_HINT}"
+        self._refresh_tray()
+
     def _clear_error(self, token: int) -> None:
         with self._lock:
             if token != self._error_token:
@@ -316,8 +325,8 @@ class App:
     def _refresh_tray(self) -> None:
         """Push the state implied by the flags to the tray. Any thread; non-blocking."""
         with self._lock:
-            if self._error:
-                state, message = TrayState.ERROR, self._error
+            if self._error or self._hotkey_error:
+                state, message = TrayState.ERROR, self._error or self._hotkey_error
             elif self._recording:
                 state, message = TrayState.RECORDING, None
             elif self._loading:
