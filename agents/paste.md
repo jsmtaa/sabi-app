@@ -36,6 +36,24 @@ Keep the detection rules in one table or dict so new apps are easy to add. Detec
    - Unknown: Ctrl+V
 4. Wait briefly for the target to read the clipboard, then **restore the original clipboard**, even if an earlier step failed (use try/finally).
 
+## Built so far
+
+- **`rules.py`:** the `RULES` table and the pure `classify()`.
+  - Zed uses Ctrl+Shift+V (Vim mode and its terminal).
+  - The user's `paste_shortcuts` override the keystroke but keep the target type.
+- **`detect.py`:** foreground window info, plus UI Automation on its own thread with a 40 ms limit, `warm_up()` and `set_app_shortcuts()`.
+- **`clipboard.py`:** saves and restores every clipboard format. Text set by SABI is marked so clipboard history ignores it.
+- **`keys.py`:** releases held modifiers (with a no-op key so Alt doesn't open a menu bar), then sends the chord.
+- **`paster.py`:** in terminals, line breaks become spaces.
+
+## Known issues
+
+- **Clipboard restore:** no retry if another app holds the clipboard for more than about 200 ms.
+- **Background thread:** `sabi-uia` isn't stopped on Quit.
+- **Zed:** its editor and terminal can't be told apart.
+- **VS Code:** may switch into screen-reader mode when inspected.
+- **Admin windows:** they ignore SABI's paste.
+
 ## Rules
 
 - Release any held modifier keys (especially the hotkey) before sending the paste keystroke, so Right Alt doesn't combine with Ctrl+V.

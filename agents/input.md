@@ -32,6 +32,18 @@ You build SABI's triggers and audio capture. Read `agents/README.md` first and f
 
 Emit `on_recording_started()` and `on_recording_finished(audio, sample_rate)` as callbacks that the Lead registers. Don't call transcription or paste yourself.
 
-## Testing
+Also `on_recording_discarded()` (a tap, pause or stop) and `on_error(exc)`. Every recording ends exactly one of these ways.
 
-Keep the trigger logic (hold / tap / double-press) as a pure state machine that takes key events and timestamps, so QA can unit-test it without a real keyboard.
+## Built so far
+
+- **`triggers.py`:** `TriggerMachine`, a pure state machine that QA unit-tests.
+- **`hotkey.py`:** the low-level hook. It swallows the hotkey while active (lifted while paused) and ignores injected keys.
+- **`mic.py`:** in-memory recording. It falls back to the device's own rate and resamples, and a watchdog catches a mic that stops.
+- **`recorder.py`:** `HotkeyRecorder`.
+- **Known limits:**
+  - About 50 ms at the start of each recording is lost while the mic opens.
+  - Settings changes need `stop()` then `start()`.
+
+## Next
+
+Nothing planned. Keep the trigger logic pure and tested if it changes.

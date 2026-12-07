@@ -51,7 +51,38 @@ Hotkey → Record mic → Stop → Speech-to-text → Cleanup LLM → Paste
 3. **Transcribe.** SABI's on-device speech engine turns the audio into text. Your personal dictionary is passed along so names and jargon are spelled correctly.
 4. **Clean up.** A small LLM fixes punctuation and removes filler words while keeping the meaning. A few past corrections are included as examples. This step is skipped for very short clips.
 5. **Paste.** The text is pasted at the current cursor position (see [Pasting](#pasting)).
-6. **Learn.** When you fix the output, the pair (what it wrote → what you wanted) is stored locally. These pairs feed step 4, and new words are added to the dictionary for step 3.
+6. **Learn.** When you correct a word SABI got wrong or left out, the correction is saved on your device and SABI uses it from then on (see [Corrections and learning](#corrections-and-learning)).
+
+
+## Corrections and learning
+
+> **Planned, not built yet.** This section describes how SABI will get better at your words over time.
+
+Speech recognition sometimes drops a word or swaps it for a similar-sounding one, especially names, jargon and words it rarely hears. SABI will let you correct these yourself, so the same mistake doesn't keep coming back.
+
+### How you correct SABI
+
+- **Fix the last dictation.** From the tray menu, open the last dictation, edit the text to what you meant, and save. SABI compares the two and stores each change (what it heard → what you wanted).
+- **Add words directly.** Add names, product names and jargon to your personal word list, or add a fixed replacement (for example "sabby" → "SABI").
+- Until there is a settings window, both live as plain files in `data/` that you can edit by hand.
+
+### How SABI uses your corrections
+
+SABI improves in stages. The early stages only change what SABI gives the speech model and what it does with the text afterwards; the model itself stays the same.
+
+| Stage | What it does | Fixes |
+| ----- | ------------ | ----- |
+| 1. Personal word list | Gives your words to the speech engine as hints before it listens | Names and jargon spelled wrong or not recognized |
+| 2. Replacements | Swaps a known wrong word for the right one after transcription | Mistakes that repeat the same way every time |
+| 3. Correction history | Your past fixes guide the cleanup step | Mistakes that depend on context |
+| 4. Personal fine-tuning (opt-in) | Trains a small personal layer on the speech model, using your own recordings and your corrected text | Your voice, accent and way of speaking |
+
+Stages 1–3 work immediately and cost nothing to run. Stage 4 is the only one that changes the model. It needs a collection of your corrected recordings, takes a while to train (much faster with a graphics card), and can be undone at any time by switching back to the standard model.
+
+### Privacy
+
+- Corrections, word lists and replacements are stored in `data/` on your device and never leave it.
+- By default SABI never saves your audio. Personal fine-tuning needs recordings, so it is **off unless you turn it on**. When it's on, SABI keeps only the clips you corrected, stores them in `data/`, and lets you delete them at any time.
 
 ## Pasting
 
@@ -82,15 +113,6 @@ Rules:
 
 Use the app's program name (with or without `.exe`) and one of `ctrl+v`, `ctrl+shift+v` or `shift+insert`. Your choice replaces SABI's built-in one for that app. Restart SABI after editing the file.
 
-## How "learning" works
-
-The model itself never changes. Nothing is trained or fine-tuned. Personalization comes from the context given to the model:
-
-- **Personal dictionary** → helps the speech engine spell names and jargon
-- **Correction log** → examples for the cleanup LLM
-
-All personal data stays on your machine. Tuning the speech model to your own voice is a possible later addition.
-
 ## Transcription models
 
 SABI's speech engine is built on OpenAI's open-source Whisper model, running on your device. The model does the raw speech-to-text; SABI handles everything around it: the hotkey triggers, recording, silence and noise filtering, cleaning the output, pasting into the right place for each app, keeping your clipboard safe, and (next) cleanup and personalization.
@@ -116,15 +138,20 @@ SABI is built with the help of AI agents: they create the UI and the app's featu
 
 The agent definitions live in a folder named **`agents`** (not `claude`). Whether it is `agents` or `Agents` has not been decided yet.
 
+To continue development, open a new Claude Code session in this folder. `CLAUDE.md` points it to `agents/orchestrator.md`, which holds the workflow, the current state and the ordered backlog; the session then runs the other agents phase by phase.
+
+Run the tests with `.venv\Scripts\python.exe -m pytest -q`.
+
 ```
 sabi-app/
-├── agents/            # build agents (folder name case TBD)
+├── agents/            # build agents; start with orchestrator.md (folder name case TBD)
 ├── src/sabi/          # the app: python -m sabi
 ├── tests/
 ├── data/              # your settings and personal data (created on first use, never committed)
 ├── models/            # downloaded speech model (never committed)
 ├── pyproject.toml
 ├── requirements.txt
+├── CLAUDE.md          # points a new Claude Code session to the orchestrator
 └── README.md
 ```
 
@@ -137,11 +164,12 @@ sabi-app/
 ## Roadmap
 
 1. ~~**MVP:** tray app, hotkey triggers (hold-to-talk + double-press), recording, local speech-to-text, target-aware pasting~~ ✅ done
-2. LLM cleanup
-3. Personal dictionary + correction log
+2. Corrections: "fix last dictation", personal word list, replacements (stages 1–2)
+3. LLM cleanup, guided by your correction history (stage 3)
 4. Polish: latency, settings UI, local/API toggle
-5. API-backed models (once the API exists)
-6. Later: optional always-on listening (needs voice activity detection), open-source release
+5. Personal fine-tuning, opt-in (stage 4)
+6. API-backed models (once the API exists)
+7. Later: optional always-on listening (needs voice activity detection), open-source release
 
 ## Known hard parts
 

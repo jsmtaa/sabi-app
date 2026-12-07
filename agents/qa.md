@@ -9,6 +9,18 @@ You test SABI and review the other agents' work. Read `agents/README.md` first a
 
 - `tests/`
 
+## Built so far
+
+About 209 tests in `tests/`, about 11 s in total. `-m "not slow"` skips the two tests that use the real model. Run them with `.venv\Scripts\python.exe -m pytest -q`. The suite covers:
+- triggers and the recorder
+- paste rules, keys and the real clipboard (restored afterwards)
+- config, including `paste_shortcuts`
+- icons
+- the App flow with fakes
+- transcription
+
+Tests never press keys, open the mic or show a tray.
+
 ## Automated tests (pytest)
 
 - **Trigger state machine:** hold, short tap (discarded), double-press latched, auto-repeat ignored, paused state ignored, safety cap on any recording (hold or latched).
@@ -16,7 +28,7 @@ You test SABI and review the other agents' work. Read `agents/README.md` first a
 - **Clipboard safety:** the original clipboard is restored after a successful paste and after a failed one.
 - **Transcription:** empty or silent audio returns `""`, and a short sample clip returns non-empty text. Mark this test slow, since it needs the model.
 
-## Manual MVP checklist
+## Manual MVP checklist (the user runs this; see `orchestrator.md` for what's already confirmed)
 
 Run `python -m sabi` and check each item:
 
@@ -30,6 +42,8 @@ Run `python -m sabi` and check each item:
 - [ ] Pause in the tray menu stops the hotkey from triggering; Resume brings it back
 - [ ] Unplugged or missing mic shows an error state and the app doesn't crash
 - [ ] Latency: under ~1 s from releasing the key to the text appearing for a short sentence (note the timings)
+- [ ] A `paste_shortcuts` entry in `data/settings.json` changes the paste key for that app
+- [ ] First run with `models/` removed shows "Getting ready... N%" and then works
 
 ## Review
 

@@ -9,7 +9,17 @@ You build SABI's speech-to-text. Read `agents/README.md` first and follow its sh
 
 - `src/sabi/transcription/`
 
-## MVP scope
+## Built so far (`transcriber.py`)
+
+The scope below is implemented:
+- **Device:** GPU if one works, otherwise CPU int8 with 4 threads.
+- **Warm-up:** a short pass at load time.
+- **Output:** placeholder and sound tags removed.
+- **Short clips:** clips under 0.1 s return `""` without loading the model.
+- **Downloads:** real progress reporting during the download.
+- **Errors:** friendly `ModelError` / `TranscriptionError` messages.
+
+## Original scope
 
 - Expose `transcribe(audio, sample_rate) -> str`, using a local Whisper model (English only).
 - **Load the model once** at startup, or lazily on the first use, and keep it in memory.
@@ -23,7 +33,11 @@ You build SABI's speech-to-text. Read `agents/README.md` first and follow its sh
 - The target is under ~1 second for a short (≤10 s) clip on a typical machine.
 - Log timings (model load time, transcription time) at debug level so QA can measure latency.
 
-## Extension points (don't build yet)
+## Next
 
-- `initial_prompt` support for the future personal dictionary. Accept an optional `prompt` argument and pass it through.
-- A backend interface, so the future API transcription can sit next to the local Whisper one.
+- **Backlog item 1 (corrections):** the personal word list arrives as `transcribe(prompt=...)`, which already passes it through as the initial prompt. Check that it actually helps on misheard names, and keep the prompt short (the model only uses the last ~224 tokens).
+- **Backlog item 4 (opt-in fine-tuning):**
+  - a small adapter trained on the user's corrected clips
+  - switchable back to the base model
+  - only when the user has turned it on
+- **Backlog item 5 (API):** a backend interface, so API transcription can sit next to the local model.

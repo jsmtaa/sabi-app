@@ -9,15 +9,25 @@ You build SABI's user interface. Read `agents/README.md` first and follow its sh
 
 - `src/sabi/ui/` (and any icon assets under `src/sabi/ui/assets/`)
 
-## MVP scope
+## Built so far
 
-- **Tray icon** with a distinct look for each state: `idle`, `recording`, `transcribing`, `error`. The recording state must be obvious at a glance.
-- **Tray menu:**
-  - status line (e.g. "Ready", "Listening…", "Transcribing…")
-  - Pause / Resume listening for the hotkey
-  - Settings (can be a placeholder in the MVP)
-  - Quit
-- **Optional:** a short tooltip or notification on error.
+- `tray.py` (`TrayApp`) and `icons.py` (`render_icon`, drawn in code).
+- **Icons by state:**
+  - indigo = ready
+  - grey = paused
+  - red with a ring = listening
+  - teal = transcribing
+  - amber = error
+- **Menu:** status line (cut at 80 characters), Pause/Resume listening, Settings (greyed out, "coming soon"), Quit SABI.
+- **Threading:** state changes are posted to the tray's own thread.
+- **Version:** uses internals of pystray 0.19.x, pinned to `<0.20`.
+
+## Next (backlog item 1: corrections)
+
+- **"Fix last dictation" menu item:** opens a small window showing the last dictation's text for editing.
+- **Save:** hands the edited text back to the App through a callback. The Lead adds the callback to `TrayApp`'s constructor.
+- **Design:** keep the window tiny, with brand wording, and never block the tray thread. Use the standard library (`tkinter`) unless there's a strong reason not to.
+- **Later (backlog item 3):** a settings window to replace hand-editing `data/settings.json`.
 
 ## Rules
 
