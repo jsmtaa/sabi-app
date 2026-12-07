@@ -35,6 +35,7 @@ recordings/
 *.wav
 *.mp3
 *.flac
+!src/sabi/assets/*.wav
 logs/
 *.log
 

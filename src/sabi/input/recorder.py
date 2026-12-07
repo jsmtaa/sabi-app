@@ -25,7 +25,8 @@ from sabi.common import (
 from sabi.config import Settings
 from sabi.input.hotkey import HotkeyHook, hotkey_vks
 from sabi.input.mic import Mic
-from sabi.input.triggers import Action, TriggerMachine
+from sabi.input.sound import play
+from sabi.input.triggers import Action, State, TriggerMachine
 
 log = logging.getLogger(__name__)
 
@@ -175,7 +176,11 @@ class HotkeyRecorder:
                     actions = machine.tick(time.monotonic())
                 elif item[0] == "key":
                     _, is_down, t = item
+                    was_latched = machine.state == State.LATCHED
                     actions = machine.key_down(t) if is_down else machine.key_up(t)
+                    # Stop cue only when a press ends a hands-free recording.
+                    if is_down and was_latched and machine.state == State.WAIT_RELEASE:
+                        play("dictation_stop")
                 else:  # ("pause", paused)
                     actions = []
                     if item[1]:
@@ -207,6 +212,7 @@ class HotkeyRecorder:
             machine.cancel()
             self._call(self._on_error, exc)
             return
+        play("dictation_start")
         self._call(self._on_started)
 
     def _end(self, mic: Mic, action: Action) -> None:

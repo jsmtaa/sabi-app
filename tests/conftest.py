@@ -27,3 +27,9 @@ def wait_until(predicate, timeout: float = 5.0, interval: float = 0.01) -> bool:
 
 def sabi_threads() -> list[threading.Thread]:
     return [t for t in threading.enumerate() if t.name.startswith("sabi-") and t.is_alive()]
+
+
+@pytest.fixture(autouse=True)
+def _no_sounds(monkeypatch):
+    """Keep the start/stop cues silent during tests."""
+    monkeypatch.setattr("sabi.input.recorder.play", lambda name: None)
